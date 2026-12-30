@@ -1,0 +1,5 @@
+{
+  "name": "big-coach-aussie-rules",
+  "install": "bash scripts/cloud-setup.sh",
+  "chromeExecutablePath": "/opt/pw-browsers/chromium"
+}

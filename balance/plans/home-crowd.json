@@ -1,0 +1,108 @@
+{
+ "name": "Home crowd lift",
+ "description": "What a small lift to all nine starters is worth when the crowd is behind them: +1 to +4 on the four shown stats, added after the rating spread, for even 60 v 60 sides. 50% is no effect.",
+ "seeds": 500,
+ "scenarios": [
+  {
+   "name": "home lift +1, level sides",
+   "home": {
+    "rating": 60,
+    "boost": {
+     "points": 1,
+     "positions": [
+      "fullback",
+      "winger",
+      "winger",
+      "centre",
+      "five-eighth",
+      "halfback",
+      "prop",
+      "hooker",
+      "second-row"
+     ]
+    }
+   },
+   "away": {
+    "rating": 60
+   },
+   "track": "home",
+   "bothWays": true
+  },
+  {
+   "name": "home lift +2, level sides",
+   "home": {
+    "rating": 60,
+    "boost": {
+     "points": 2,
+     "positions": [
+      "fullback",
+      "winger",
+      "winger",
+      "centre",
+      "five-eighth",
+      "halfback",
+      "prop",
+      "hooker",
+      "second-row"
+     ]
+    }
+   },
+   "away": {
+    "rating": 60
+   },
+   "track": "home",
+   "bothWays": true
+  },
+  {
+   "name": "home lift +3, level sides",
+   "home": {
+    "rating": 60,
+    "boost": {
+     "points": 3,
+     "positions": [
+      "fullback",
+      "winger",
+      "winger",
+      "centre",
+      "five-eighth",
+      "halfback",
+      "prop",
+      "hooker",
+      "second-row"
+     ]
+    }
+   },
+   "away": {
+    "rating": 60
+   },
+   "track": "home",
+   "bothWays": true
+  },
+  {
+   "name": "home lift +4, level sides",
+   "home": {
+    "rating": 60,
+    "boost": {
+     "points": 4,
+     "positions": [
+      "fullback",
+      "winger",
+      "winger",
+      "centre",
+      "five-eighth",
+      "halfback",
+      "prop",
+      "hooker",
+      "second-row"
+     ]
+    }
+   },
+   "away": {
+    "rating": 60
+   },
+   "track": "home",
+   "bothWays": true
+  }
+ ],
+ "variants": []
+}

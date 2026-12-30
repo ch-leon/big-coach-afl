@@ -1,0 +1,205 @@
+.nrl-resource-strip {
+  position: fixed;
+  top: calc(8px + var(--nrl-safe-t));
+  left: calc(12px + var(--nrl-safe-l));
+  /* Clear of the ⚙ top right (nav.ts, #1377). */
+  max-width: calc(100vw - 76px - var(--nrl-safe-l) - var(--nrl-safe-r));
+  z-index: 55;
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border-radius: 10px;
+  background: rgba(5, 7, 13, .97);
+  box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-chip);
+  color: var(--nrl-text);
+}
+body.nrl-match-active .nrl-resource-strip { display: none; }
+body.nrl-week-start-focus .nrl-update-toast { display: none; }
+.nrl-resource-slot {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  gap: .35em;
+  min-height: 32px;
+  padding: 0 .65em;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+  font: 700 .8125rem var(--nrl-f-num);
+  font-variant-numeric: tabular-nums;
+}
+.nrl-resource-slot[hidden] { display: none; }
+.nrl-resource-slot:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24%;
+  bottom: 24%;
+  border-left: 1px solid var(--nrl-line);
+}
+.nrl-resource-slot .nrl-loop-icon { font-size: .95rem; }
+button.nrl-resource-slot { cursor: pointer; }
+button.nrl-resource-slot:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: -2px; }
+.nrl-resource-label { color: var(--nrl-muted); font: 400 .75rem var(--nrl-f-body); }
+@media (max-height: 400px) {
+  .nrl-resource-strip { top: calc(4px + var(--nrl-safe-t)); }
+  .nrl-resource-slot { min-height: 28px; }
+}
+@media (max-height: 340px) {
+  .nrl-resource-strip { top: calc(2px + var(--nrl-safe-t)); }
+  .nrl-resource-slot { min-height: 24px; }
+}
+/* A phone in landscape: the icons say which is which, so the ⚙ beside the strip keeps it on one line (#1377). */
+@media (max-width: 700px) {
+  .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* The same on any phone on its side: with a six-figure bank and a red "1 TO ANSWER" beside it,
+   the words push Snags onto a second line. At Larger text the slots close up too. */
+@media (max-height: 480px) {
+  .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 740px) and (max-height: 480px) {
+  [data-text-size="larger"] .nrl-resource-slot { padding: 0 .4em; gap: .25em; }
+  /* Four resources and "TO ANSWER" don't fit the line together; the red pill says enough, and its spoken name is whole. */
+  [data-text-size="larger"] .nrl-inbox-words { display: none; }
+}
+/* The smallest phones: still bigger than Normal's, but small enough for a six-figure bank on the one line. */
+@media (max-width: 600px) and (max-height: 480px) {
+  [data-text-size="larger"] .nrl-resource-slot { padding: 0 .35em; gap: .2em; font-size: .6875rem; }
+  [data-text-size="larger"] .nrl-resource-slot .nrl-loop-icon { font-size: .75rem; }
+}
+@media (max-width: 410px) {
+  .nrl-resource-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nrl-resource-slot { flex: 1 0 auto; }
+}
+
+.nrl-dock-tabs > [data-screen="squad"] > .nrl-squad-points {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 2px;
+  inset-inline-end: 3px;
+  min-inline-size: 14px;
+  block-size: 14px;
+  box-sizing: border-box;
+  padding-inline: 3px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--nrl-accent);
+  color: var(--nrl-on-accent);
+  font: 700 10px/1 var(--nrl-f-num);
+  letter-spacing: 0;
+  text-shadow: none;
+}
+.nrl-dock-tabs > .nrl-btn[data-screen="squad"]:has(> .nrl-squad-points) > .nrl-nav-dot {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  right: auto;
+}
+.nrl-week-chip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 58;
+  left: calc(50% + var(--nrl-rail-w, 0px) / 2); /* centred beside the rail (#1633) */
+  top: calc(var(--nrl-safe-t) + var(--nrl-hud-h, 0px) + 18px);
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--nrl-line);
+  background: var(--nrl-panel);
+  color: var(--nrl-text);
+  font: 700 .8125rem var(--nrl-f-label);
+  text-transform: uppercase;
+}
+.nrl-week-effects .nrl-loop-icon { width: 16px; height: 20px; }
+.nrl-week-plus {
+  color: #fff;
+  text-align: center;
+  font: 700 .875rem var(--nrl-f-num);
+  text-shadow: 0 1px 3px #000, 0 0 4px #000;
+}
+/* A flying card is 53 × 73. Keep the family stripe and the player's name. */
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-band {
+  flex: 0 0 4px;
+  overflow: hidden;
+  padding: 0;
+  color: transparent;
+}
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-body { padding: 1px 2px; align-content: center; }
+.nrl-week-effects .nrl-cardpart-mini .nrl-cardpart-title { text-align: center; text-transform: none; letter-spacing: 0; }
+.nrl-week-stamp {
+  position: absolute;
+  /* Grow away from the surname as the stamp lands. */
+  right: 0;
+  top: 100%;
+  transform-origin: top right;
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: var(--nrl-accent);
+  color: #0b1220;
+  transform: rotate(-8deg);
+  white-space: nowrap;
+  font: 700 .75rem var(--nrl-f-num);
+}
+.nrl-week-receipt {
+  position: fixed;
+  z-index: 59;
+  bottom: calc(var(--nrl-nav-h) + 16px);
+  left: calc(50% + var(--nrl-rail-w, 0px) / 2);
+  transform: translateX(-50%);
+  width: min(400px, calc(100vw - 28px - var(--nrl-safe-l) - var(--nrl-safe-r)));
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--nrl-sheet);
+  box-shadow: inset 0 0 0 1px var(--nrl-line), var(--nrl-shadow-tray);
+  color: var(--nrl-text);
+  font-size: .8125rem;
+  pointer-events: auto;
+}
+.nrl-week-receipt p { margin: 0; }
+.nrl-week-receipt p + p { margin-top: 4px; }
+.nrl-week-title { color: var(--nrl-muted); font: 700 .75rem var(--nrl-f-label); text-transform: uppercase; }
+.nrl-week-receipt[data-finals-payout] { border: 1px solid #e6a945; background: #241e18; }
+.nrl-week-receipt[data-finals-payout] .nrl-week-title { color: #ffe1a0; }
+.nrl-week-net > strong { font: 700 1rem var(--nrl-f-num); }
+.nrl-week-net > [data-net="gain"] { color: var(--nrl-pos); }
+.nrl-week-net > [data-net="loss"] { color: var(--nrl-neg); }
+.nrl-week-spend {
+  display: block;
+  min-height: 28px;
+  margin-top: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--nrl-fit-ok);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Mick's next step: his face and line, then what the tap does. The whole row is the button. */
+.nrl-week-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--nrl-line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nrl-week-tip > .nrl-coach-line { flex: 1 1 210px; }
+.nrl-week-tip-go { margin-left: auto; color: var(--nrl-fit-ok); font-weight: 700; white-space: nowrap; }

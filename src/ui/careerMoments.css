@@ -1,0 +1,28 @@
+/* One face in the normal score banner. The scoring line stays available for
+   the play credit, the bonus and the conversion, even on a short phone. */
+.nrl-career-face {
+  width: 42px; height: 46px; object-fit: contain; flex: none;
+  border-radius: 6px; image-rendering: pixelated;
+}
+.nrl-mo-banner[data-career-moment]:not([hidden]) {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto;
+  align-items: center; height: auto; padding: 5px 10px 5px 6px; column-gap: 8px;
+  box-sizing: border-box; box-shadow: inset 3px 0 #ffcf69, 0 6px 20px rgba(0,0,0,.35);
+}
+.nrl-mo-banner[data-career-moment] .nrl-career-face { grid-row: 1 / 3; }
+.nrl-mo-banner[data-career-moment] .nrl-mo-banner-head, .nrl-career-row span {
+  padding: 0; background: none; color: #ffda84; white-space: normal; overflow-wrap: anywhere;
+  font: 700 min(.8rem, 14px)/1.15 var(--nrl-f-label); letter-spacing: .04em; text-transform: uppercase;
+}
+.nrl-mo-banner[data-career-moment] .nrl-mo-banner-text { padding: 0; }
+.nrl-mo-banner[data-career-moment] :is(.nrl-mo-banner-who, .nrl-mo-banner-sub) {
+  white-space: normal; overflow-wrap: anywhere;
+}
+.nrl-mo-banner[data-career-moment] .nrl-mo-banner-who { font-size: min(1.1rem, 18px); }
+.nrl-career-row {
+  display: flex; align-items: center; flex: none; gap: 9px; min-width: 0;
+  background: var(--nrl-panel); border-left: 3px solid #ffcf69; padding: 6px 10px; border-radius: 10px;
+}
+.nrl-career-row > div { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.nrl-career-row bdi { color: var(--nrl-text); font: 700 1rem/1.15 var(--nrl-f-label); }
+.nrl-career-row small { color: var(--nrl-text-2); font: 600 .8125rem/1.2 var(--nrl-f-body); }

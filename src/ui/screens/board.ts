@@ -1,0 +1,311 @@
+// src/ui/screens/board.ts — SQUAD ▸ Staff (a catalogue of roles, with the attack coach's cards
+// for MATCHDAY ▸ Plays) and the sacked game-over modal (GitHub #47, part of #49; Broadcast
+// Quiet 3k). The board's goals sit on SEASON ▸ Ladder (boardGoals.ts). The modal reuses the
+// title/slot flow for "New club" by reloading to the title screen. The save is
+// never deleted: the sacked slot stays and can be reviewed.
+import { inFinalsTrial } from '../../prologue/finalsTrial';
+import { bus } from '../../core/events';
+import { getState, type AttackCoachSpeciality, type GameState, type StaffMember, type StaffRole } from '../../core/state';
+import { getActiveSlot } from '../../core/save';
+import { fmtMoney } from '../../utils/money';
+import { sackedSummary } from '../../systems/board';
+import { ATTACK_COACHES, ATTACK_SPECIALITIES, STAFF, STAFF_ROLES, attackCoach, attackCoachRefusal, attackCoachWage, hireAttackCoach, hireStaff, releaseStaff, staffWage, STAFF_APPOINTMENT_PRICES } from '../../systems/staff';
+import { ARMED_CLASS, armGuard, armedTap, el, button, openModal, openScreen, closeScreen, ensureStyles, guardDoubleTap, keepScroll, screenHead } from '../dom';
+import { reloadApp, setBackLayer } from '../back';
+import { cardFace, formatCardPrice, priceBadge, type CardPrice, type CardView } from '../cards';
+import { ensureCardShopStyles, markShopCard } from '../cards/shop';
+import { supportersText } from '../../systems/supporters';
+import { uiScreenLockReason } from '../../labs/screenOverride';
+import { squadTabs } from './squad';
+import { ordinal } from '../../utils/ordinal';
+import { addDismissalLibrary } from './rogueliteLibraryReview';
+
+const STAFF_ROW_COUNT = STAFF_ROLES.length + 1;
+
+const STAFF_CARD_COPY = {
+  assistantCoach: { effect: 'Changes plans at the break on fast-forward, like rival coaches.', iconPath: 'M4 5h16v14H4zM12 5v14M4 12h16' },
+  analyst: { effect: 'Shows rivals’ trailing tactics on next-match cards and rival squad pages.', iconPath: 'M3 5h18v12H3zM8 21h8M12 17v4M7 13l3-3 3 2 4-4' },
+  welfare: { effect: 'Halves grievance and outing risks. Pay asks up to 3% lower.', iconPath: 'M12 21S4 16 4 10a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z' },
+};
+
+const ATTACK_CARD_EFFECT = {
+  direct: 'Block plays, short balls and the blind side.',
+  width: 'Shifts, second-man plays and the cut-out ball.',
+  kicking: 'Cross-field kicks for the corner and chips over the line.',
+  razzle: 'Risky plays off a tap or scrum.',
+};
+
+type StaffCardId = StaffRole | AttackCoachSpeciality;
+
+export interface StaffCard {
+  id: StaffCardId;
+  view: CardView;
+  member: StaffMember | undefined;
+  wage: number;
+  fee: number | undefined;
+  reason: string | undefined;
+  /** The bar's button when it isn't Hire or Release. */
+  go?: string;
+  act: () => void;
+}
+
+function staffCard(
+  id: StaffCardId,
+  title: string,
+  wage: number,
+  detail: string,
+  act: () => void,
+  options: { member?: StaffMember | undefined; fee?: number | undefined; reason?: string | undefined; locked?: boolean; effect: string; iconPath?: string; coach?: boolean },
+): StaffCard {
+  const { member, fee, reason } = options;
+  const weekly: CardPrice = { kind: 'cash', amount: wage, rate: 'week' };
+  return {
+    id, member, wage, fee, reason, act,
+    view: {
+      family: 'Club', type: options.coach ? 'Attack coach' : 'Staff', title,
+      ...(options.iconPath ? { iconPath: options.iconPath } : {}),
+      facts: [[member ? `${member.name} · appointed` : `${fmtMoney(wage)}/wk`]],
+      effect: options.effect,
+      ...(member && options.coach && detail ? { hint: detail } : {}),
+      promise: member ? 'Hired' : 'Hire',
+      price: fee === undefined ? weekly : { kind: 'cash', amount: fee, rate: 'once' },
+      ...(reason ? { availability: { kind: options.locked ? 'locked' : 'refused', reason } } : {}),
+      description: [member ? `${member.name} · appointed` : formatCardPrice(weekly), detail].join('. '),
+    },
+  };
+}
+
+/** The three plain roles, as cards. */
+function roleCards(state: GameState): StaffCard[] {
+  const locked = uiScreenLockReason(state, 'staff');
+  return STAFF_ROLES.map((role) => {
+    const def = STAFF[role];
+    const member = state.staff.find((m) => m.role === role);
+    const fee = member ? undefined : STAFF_APPOINTMENT_PRICES[role];
+    return staffCard(role, def.title, member?.wage ?? staffWage(state, role), def.blurb,
+      () => { if (member) releaseStaff(role); else hireStaff(role); },
+      { ...STAFF_CARD_COPY[role], member, fee, locked: !member && !!locked,
+        reason: fee === undefined ? undefined : locked ?? (state.money < fee ? 'Not enough cash' : undefined) });
+  });
+}
+
+/** The four attack coaches to pick from, titled by what they teach; for MATCHDAY ▸ Plays. */
+export function attackCoachCards(state: GameState): StaffCard[] {
+  const locked = uiScreenLockReason(state, 'staff');
+  return ATTACK_SPECIALITIES.map((sp) => {
+    const def = ATTACK_COACHES[sp];
+    const fee = STAFF_APPOINTMENT_PRICES[sp];
+    const reason = locked ?? attackCoachRefusal(state, sp) ?? (state.money < fee ? 'Not enough cash' : undefined);
+    return staffCard(sp, def.short, attackCoachWage(state, sp), def.blurb, () => { hireAttackCoach(sp); },
+      { fee, reason, locked: !!locked, coach: true, effect: ATTACK_CARD_EFFECT[sp] });
+  });
+}
+
+/** The attack coach in the job, or null. */
+export function heldCoachCard(state: GameState): StaffCard | null {
+  const coach = attackCoach(state);
+  if (!coach) return null;
+  const def = coach.speciality ? ATTACK_COACHES[coach.speciality] : null;
+  return staffCard('attackCoach', def?.title ?? 'Attack Coach', coach.wage, def?.blurb ?? '', () => { releaseStaff('attackCoach'); },
+    { member: coach, coach: true, effect: 'Plays you buy stay if he goes.' });
+}
+
+/** The empty attack coach's job on Staff: he is picked beside his plays, on MATCHDAY ▸ Plays. */
+function openCoachCard(state: GameState): StaffCard {
+  const reason = uiScreenLockReason(state, 'staff') ?? undefined;
+  const fee = `from ${fmtMoney(Math.min(...ATTACK_SPECIALITIES.map((sp) => STAFF_APPOINTMENT_PRICES[sp])))}`;
+  return {
+    id: 'attackCoach', member: undefined, wage: 0, fee: undefined, reason, go: 'Open Plays',
+    act: () => bus.emit('ui:openScreen', { id: 'plays' }),
+    view: {
+      family: 'Club', type: 'Attack coach', title: 'Attack Coach', facts: [[fee]],
+      effect: 'Opens set plays to buy.', promise: 'Pick one on Plays',
+      ...(reason ? { availability: { kind: 'locked', reason } } : {}),
+      description: `${fee}. Pick one on Matchday, Plays`,
+    },
+  };
+}
+
+/** The bar under the cards: who, what he costs, and Hire or Release (two taps). */
+export function staffAction(card: StaffCard, onArm: (cancel: () => void) => void): HTMLElement {
+  const label = card.go ?? (card.member ? 'Release' : 'Hire');
+  let armedAt: number | undefined;
+  const act = button(label, () => {
+    if (!card.member) { card.act(); return; }
+    if (armedAt === undefined) {
+      armedAt = performance.now();
+      act.textContent = 'Really release?';
+      act.classList.add(ARMED_CLASS);
+      onArm(armGuard(() => {
+        armedAt = undefined;
+        act.textContent = label;
+        act.classList.remove(ARMED_CLASS);
+      }));
+      return;
+    }
+    if (armedTap(performance.now() - armedAt)) card.act();
+  }, { class: card.member ? 'nrl-btn-danger' : 'nrl-btn-primary' });
+  act.setAttribute('data-staff-action', card.id);
+  act.disabled = !!card.reason;
+  if (card.fee !== undefined) act.replaceChildren('Hire · ', priceBadge({ kind: 'cash', amount: card.fee }, 'long'));
+
+  return el('div', { class: 'nrl-shop-bar' },
+    el('div', { class: 'nrl-shop-summary' }, el('b', { text: card.view.type === 'Attack coach' && !card.member && !card.go ? `${card.view.title} attack coach` : card.view.title }),
+      el('p', { class: 'nrl-shop-detail', text: card.go ? card.view.effect ?? '' : `${card.member ? `${card.member.name} · appointed · ` : ''}${card.fee === undefined ? '' : `${fmtMoney(card.fee)} once · `}${fmtMoney(card.wage)}/wk` }),
+      ...(card.reason ? [el('p', { class: 'nrl-shop-reason', text: card.reason })] : [])),
+    act);
+}
+
+/** SQUAD ▸ Staff: who runs the club behind the players. */
+export function openStaffScreen(): HTMLElement {
+  ensureBoardStyles();
+  ensureCardShopStyles();
+  const label = el('div', { class: 'nrl-label nrl-staff-label' });
+  const list = el('div', { class: 'nrl-staff-list nrl-shop-scroll' });
+  const bar = el('div', { class: 'nrl-staff-bar' });
+  let selected: StaffCardId | undefined;
+  let cancelConfirm: (() => void) | undefined;
+  const sheet = el('div', { class: 'nrl-screen nrl-staff nrl-card-shop' },
+    screenHead('', { lead: [squadTabs('staff')] }), label, list, bar);
+  guardDoubleTap(sheet);
+
+  const render = (): void => {
+    const state = getState();
+    const cards = [...roleCards(state), heldCoachCard(state) ?? openCoachCard(state)];
+    const showAction = (card?: StaffCard): void => {
+      cancelConfirm?.();
+      cancelConfirm = undefined;
+      const focused = document.activeElement === bar.querySelector('[data-staff-action]');
+      bar.replaceChildren(...(card ? [staffAction(card, (cancel) => { cancelConfirm = cancel; })] : []));
+      if (focused) bar.querySelector<HTMLElement>('[data-staff-action]')?.focus();
+    };
+    const face = (card: StaffCard): HTMLElement => {
+      const node = cardFace(card.view, {
+        selected: selected === card.id,
+        onSelect: () => {
+          markShopCard(list.querySelector('[data-selected]'), false);
+          selected = card.id;
+          markShopCard(node, true);
+          showAction(card);
+        },
+      });
+      node.setAttribute('data-staff-card', card.id);
+      return node;
+    };
+    label.textContent = `${state.staff.length} of ${STAFF_ROW_COUNT} hired`;
+    list.replaceChildren(el('div', { class: 'nrl-shop-grid' }, ...cards.map(face)));
+    showAction(cards.find((card) => card.id === selected));
+  };
+  render();
+  const off = bus.on('state:changed', () => { if (sheet.isConnected) keepScroll(list, render); });
+  return openScreen(sheet, () => { cancelConfirm?.(); off(); }, 'staff');
+}
+
+/** Game-over modal (a full-time-style card). Stays until "New club"; the save is kept in its slot. */
+export function openSackedScreen(state: GameState = getState()): HTMLElement {
+  ensureBoardStyles();
+  closeScreen();
+  const sum = sackedSummary(state);
+  // SuperCOOKED 63: four career tiles, each from sackedSummary (state.history, reputation).
+  const tile = (label: string, value: string): HTMLElement =>
+    el('div', { class: 'nrl-sacked-chip' }, el('span', { class: 'nrl-label', text: label }), el('b', { class: 'nrl-display', text: value }));
+  const content = el('div', { class: 'nrl-sacked', attrs: { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'You have been sacked' } });
+  const head = el('h2', { text: "You're " });
+  head.append(el('span', { class: 'nrl-sacked-hot', text: 'cooked.' }));
+  const note = el('p', { class: 'nrl-sacked-note', text: `Your save in slot ${getActiveSlot()} is kept. Start a new club in any slot.` });
+  const newClub = button('New club ▸', () => {
+    if (typeof location !== 'undefined') reloadApp(); // back to the title/slot flow (#34)
+  }, { class: 'nrl-btn-primary' });
+  const actions = el('div', { class: 'nrl-sacked-actions' }, newClub);
+  content.append(
+    el('div', { class: 'nrl-sacked-tag nrl-num', text: `Sacked · end of season ${sum.season}` }),
+    head,
+    el('p', { class: 'nrl-sacked-reason', text: `${state.clubName} have let you go. ${sum.reason}` }),
+    el('div', { class: 'nrl-sacked-chips' },
+      tile('Seasons', String(sum.seasons)),
+      tile('Titles', String(sum.premierships)),
+      tile('Best', sum.bestFinish ? ordinal(sum.bestFinish) : '—'),
+      tile('Supporters', supportersText(sum.reputation))),
+    note,
+  );
+  addDismissalLibrary(state, content, note, actions);
+  content.append(actions);
+  // Not a closable dialog: a tap beside the card does nothing, and the game
+  // cannot advance while sacked.
+  const backdrop = openModal(content, { class: 'nrl-sacked-modal', dismissible: false, initialFocus: newClub });
+  // System Back leaves it up too; New club is the only way on.
+  setBackLayer(backdrop, () => {});
+  return backdrop;
+}
+
+/** Show the game-over modal on 'board:sacked' and for an already-sacked loaded save. */
+export function initBoardUi(): () => void {
+  // The launch demo's board gives its verdict after the club (#1321, ui/prologue/ending.ts).
+  if (inFinalsTrial()) return () => {};
+  if (getState().sacked) openSackedScreen();
+  return bus.on('board:sacked', () => openSackedScreen());
+}
+
+// ── Styles (injected once, beside the shared kit) ───────────────────────────
+
+const BOARD_STYLE_ID = 'nrl-board-styles';
+
+function ensureBoardStyles(): void {
+  if (typeof document === 'undefined') return;
+  ensureStyles();
+  if (document.getElementById(BOARD_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = BOARD_STYLE_ID;
+  style.textContent = BOARD_CSS;
+  document.head.appendChild(style);
+}
+
+export const BOARD_CSS = `
+.nrl-staff-label { margin: 0 0 2px 8px; }
+
+/* SuperCOOKED 63: the sacked card, navy with a red edge, centred. */
+.nrl-modal.nrl-sacked-modal { width: min(540px, calc(100vw - 24px)); max-width: none; border-radius: 18px; padding: 18px 22px; border: 1px solid color-mix(in srgb, var(--nrl-alert) 45%, transparent); }
+.nrl-sacked { display: flex; flex-direction: column; gap: 10px; }
+.nrl-sacked-tag { align-self: flex-start; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; padding: 4px 9px; border-radius: 10px;
+  background: color-mix(in srgb, var(--nrl-alert) 15%, transparent); border: 1px solid color-mix(in srgb, var(--nrl-alert) 50%, transparent); color: color-mix(in srgb, var(--nrl-alert) 80%, #fff); }
+.nrl-sacked h2 { margin: 0; font-size: 2.875rem; line-height: 0.95; }
+.nrl-sacked-hot { color: var(--nrl-accent); }
+.nrl-sacked p { margin: 0; }
+.nrl-sacked-reason { font-size: 0.9375rem; color: var(--nrl-text-2); line-height: 1.45; }
+.nrl-sacked-chips { display: flex; gap: 6px; }
+.nrl-sacked-chip { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--nrl-panel); border: 1px solid var(--nrl-line); }
+.nrl-sacked-chip .nrl-label { font-family: var(--nrl-f-num); font-size: 0.625rem; letter-spacing: 0.14em; }
+.nrl-sacked-chip b { font-size: 1.25rem; font-weight: 400; }
+.nrl-sacked-note { font-size: 0.75rem; color: var(--nrl-muted); }
+.nrl-sacked-actions { display: flex; }
+.nrl-sacked-actions .nrl-btn { flex: 1; min-height: 50px; border-radius: 10px; font-size: 1.0625rem; }
+.nrl-modal.nrl-sacked-modal:has([data-sacked-library]) { display: flex; flex-direction: column; max-height: calc(100dvh - 16px); }
+.nrl-sacked:has([data-sacked-library]) { min-height: 0; }
+.nrl-sacked [data-sacked-panel] { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.nrl-sacked [data-sacked-panel]:focus-visible { outline: 2px solid var(--nrl-accent); outline-offset: 2px; }
+.nrl-sacked-result { display: flex; flex-direction: column; gap: inherit; }
+.nrl-sacked-result > * { flex-shrink: 0; }
+.nrl-sacked-actions:has([data-sacked-library]) { gap: 8px; flex: none; }
+.nrl-sacked-actions:has([data-sacked-library]) .nrl-btn { min-width: 0; white-space: normal; padding: 4px 8px; }
+.nrl-sacked [data-library-review] { font-size: .8125rem; line-height: 1.3; overflow-wrap: anywhere; background: var(--nrl-panel); border: 1px solid var(--nrl-line); border-radius: 12px; padding: 8px 12px; }
+.nrl-sacked [data-library-review] .nrl-label { color: var(--nrl-accent); margin-bottom: 4px; }
+.nrl-sacked [data-library-review] ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr)); gap: 4px 10px; padding: 0; margin: 6px 0 0; list-style: none; }
+.nrl-sacked [data-library-review] li { margin: 0; }
+.nrl-sacked [data-library-retry] { display: block; width: 100%; white-space: normal; margin-top: 6px; }
+.nrl-sacked [data-library-retry][hidden] { display: none; }
+@media (min-width: 560px) and (max-height: 400px) {
+  .nrl-sacked-result { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  .nrl-sacked-result > :is(p, .nrl-sacked-chips) { grid-column: 1 / -1; }
+  .nrl-sacked-result .nrl-sacked-tag { align-self: center; letter-spacing: .1em; padding: 4px 7px; }
+  .nrl-sacked .nrl-sacked-result h2 { font-size: 1.5rem; text-align: right; }
+  .nrl-sacked-result .nrl-sacked-reason { font-size: .875rem; line-height: 1.3; }
+  .nrl-sacked-result .nrl-sacked-chip { padding: 5px 8px; }
+  .nrl-sacked-result .nrl-sacked-chip b { font-size: 1.125rem; }
+}
+@media (max-height: 420px) {
+  .nrl-modal.nrl-sacked-modal { padding: 10px 18px; }
+  .nrl-sacked { gap: 6px; }
+  .nrl-sacked h2 { font-size: 1.875rem; }
+  .nrl-sacked-actions .nrl-btn { min-height: 44px; }
+}
+`;

@@ -1,0 +1,29 @@
+node_modules
+dist
+dist-lab
+*.local
+.DS_Store
+# PWA icons are generated at build time (prebuild → scripts/gen-icons.mjs);
+# per ARCHITECTURE §4 no binary assets are committed. (BAK-204)
+public/icons/
+.claude/*.lock
+# Balance experiment runs (balance/README.md) live on the balance-log branch, not main.
+balance/runs/
+balance/plans/experiments/
+.balance-log/
+e2e-output/
+
+# Build env (VITE_* placeholders for the commercial work, #362): never committed.
+.env
+.env.*
+!.env.example
+
+# PR screenshots: attach to the PR or use the CI artifact, don't commit them.
+docs/screenshots/*
+!docs/screenshots/18/
+!docs/screenshots/broadcast-quiet/
+
+# Signing keys are never committed (#940): the Play upload key lives in repo secrets.
+*.jks
+*.keystore
+upload-key-credentials.txt

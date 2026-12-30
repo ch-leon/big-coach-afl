@@ -1,0 +1,134 @@
+/* src/match/aussie/lab/lab.css: the lab's own buttons, over the HUD (view/hud/hud.css). Three keys in the
+   corner the layout keeps for them; a menu; a developer's drawer on the left; the first-day card; and the
+   curtain. Nothing to press under 44px and no text under 12px. */
+.al-root, .al-curtain, .al-card {
+  --navy: #0b1220; --panel: #121a2e; --raised: #1f2b49; --line: #33415f; --text2: #c8cdd8; --hot: #ff6b1a;
+  --cream: #f7efdc; --paper: linear-gradient(#f7efdc, #e6dabd); --bark: #3b2a1a;
+  --label: "Oswald", "Arial Narrow", sans-serif; --body: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace; --big: "Archivo Black", "Arial Black", sans-serif;
+  position: absolute; inset: 0; pointer-events: none; color: #fff; font: 400 13px/1.3 var(--body);
+}
+.al-root { z-index: 31; --x: 0px; --y: 34px; --w: 100%; --h: 100%; }
+.al-root, .al-root *, .al-card, .al-card *, .al-curtain, .al-curtain * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:is(.al-root, .al-card, .al-curtain) [hidden] { display: none !important; }
+:is(.al-root, .al-card) button { appearance: none; margin: 0; border: 0; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:is(.al-root, .al-card) :is(button, input, select):focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+
+.al-dock { position: absolute; left: var(--dock-x); top: var(--dock-y); width: var(--dock-w); display: flex; flex-direction: column; gap: 5px; transition: opacity 140ms ease; }
+.al-dock[data-aside] { opacity: 0; visibility: hidden; }
+.al-root .al-key { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; background: #0b1220c7; box-shadow: 0 0 0 1px #ffffff2e; font: 700 17px/1 var(--label); }
+:is(.al-root, .al-card) button:active { filter: brightness(1.25); }
+.al-root .al-key:active, .al-card .al-btn:active { transform: scale(0.96); }
+
+.al-menu, .al-drawer { position: absolute; pointer-events: auto; background: #0b1220; border: 1px solid var(--line); box-shadow: 0 10px 30px #000a; overflow-y: auto; overscroll-behavior: contain; }
+.al-menu { top: calc(var(--y) + 6px); left: calc(var(--x) + (var(--w) - var(--menu)) / 2); --menu: min(660px, var(--w) - 124px); width: var(--menu); max-height: calc(var(--h) - 12px); padding: 9px; border-radius: 14px; display: grid; gap: 7px; }
+.al-row { display: flex; gap: 6px; align-items: center; }
+:is(.al-root, .al-card) .al-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 3px 8px; border-radius: 9px; background: var(--raised); font: 600 14px/1.15 var(--label); text-align: center; }
+:is(.al-root, .al-card) .al-btn.al-main { background: var(--hot); color: var(--navy); }
+.al-root .al-btn.al-small { flex: none; width: 48px; color: var(--text2); }
+/* A switch says which way it is with a lamp. Orange is for the thing to press. */
+.al-toggle::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--navy); box-shadow: 0 0 0 1px #fff6; }
+.al-toggle[aria-pressed='true']::before { background: #4fd08a; }
+.al-label { flex: none; color: var(--text2); font: 600 13px/1.2 var(--label); }
+.al-clubs { display: grid; grid-template-columns: 60px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.al-clubs > .al-label { align-self: center; }
+.al-root .al-club { min-height: 54px; padding: 4px 6px 5px 8px; border-radius: 9px; background: var(--panel); text-align: left; display: flex; align-items: center; gap: 7px; }
+.al-club canvas { flex: none; }
+.al-who { min-width: 0; }
+.al-who > * { display: block; }
+.al-who strong { font: 600 14px/1.15 var(--label); }
+.al-who span { color: var(--text2); font: 500 12px/1.2 var(--body); }
+.al-root .al-club[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--hot); }
+.al-how { margin: 0; padding: 2px 2px 1px; list-style: none; counter-reset: how; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; color: var(--text2); font: 500 12.5px/1.3 var(--body); }
+.al-how li { counter-increment: how; display: flex; gap: 7px; }
+.al-how li::before { content: counter(how); flex: none; color: #ffd23d; font: 400 17px/1 var(--big); }
+.al-hand .al-input { flex: 3 1 0; }
+
+.al-drawer { top: calc(var(--y) + 6px); left: calc(var(--x) + 6px); bottom: 6px; width: 232px; padding: 8px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
+.al-drawer > * { flex: none; }
+.al-read { flex: 1; min-width: 0; white-space: pre-line; font: 500 12px/1.35 var(--mono); letter-spacing: -0.04em; }
+.al-drawer .al-read + .al-btn { flex: none; width: 52px; align-self: start; }
+.al-scrub { width: 100%; height: 44px; margin: 0; accent-color: var(--hot); }
+.al-field { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px; align-items: center; }
+/* 16px, or iOS zooms the page in to read what is typed. */
+.al-input { width: 100%; min-width: 0; height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: #fff; font: 500 16px/1 var(--body); pointer-events: auto; -webkit-user-select: text; user-select: text; }
+.al-input::selection { background: var(--hot); color: var(--navy); }
+
+/* Opened at a moment somebody sent. */
+.al-look { position: absolute; left: calc(var(--x) + var(--w) / 2); top: calc(var(--y) + var(--h) - 12px); translate: -50% -100%; display: grid; justify-items: center; gap: 8px; }
+.al-look p { margin: 0; padding: 4px 11px 5px; border-radius: 8px; background: #0b1220d9; font: 600 14px/1.2 var(--label); white-space: nowrap; }
+.al-root .al-play { width: 76px; height: 76px; padding: 0 0 0 5px; display: grid; place-items: center; border-radius: 50%; background: var(--hot); color: var(--navy); box-shadow: 0 0 0 3px #0b1220, 0 8px 22px #0009; }
+.al-play svg { width: 40px; height: 40px; }
+
+.al-toast { position: absolute; left: calc(var(--x) + var(--w) / 2); top: calc(var(--y) + var(--h) - 62px); translate: -50% 6px; max-width: min(440px, var(--w) - 24px); margin: 0; padding: 7px 13px; border-radius: 9px; background: var(--cream); color: var(--navy); font: 600 14px/1.25 var(--body); text-align: center; opacity: 0; transition: opacity 160ms ease, translate 160ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.al-toast[data-on] { opacity: 1; translate: -50% 0; }
+
+/* A card over the ground: who you are, or which way to hold the phone. */
+.al-card { z-index: 33; display: grid; place-items: center; background: #0610124d; opacity: 1; transition: opacity 200ms ease; }
+.al-card[data-from] { opacity: 0; }
+.al-sheet { pointer-events: auto; position: relative; width: min(520px, 100% - 24px); max-height: calc(100% - 12px); overflow: auto; padding: 14px 16px 14px 14px; border-radius: 14px; background: var(--paper); color: var(--navy); box-shadow: 0 3px 0 #a9966c, 0 14px 34px #000a; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+.al-card[data-from] .al-sheet { transform: translateY(14px) scale(0.98); }
+.al-shot { grid-row: 1 / span 4; align-self: end; position: relative; width: 112px; height: 168px; border-radius: 10px; overflow: hidden; background: linear-gradient(#9fd3e6 0 44%, #fbfaf1 44% 47%, #5dbb4b 47%, #46a03d); box-shadow: inset 0 0 0 2px #0b122033; }
+.al-shot canvas { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; }
+:is(.al-sheet, .al-menu):focus { outline: none; }
+.al-sheet h2 { margin: 0; font: 400 21px/1.12 var(--big); letter-spacing: -0.01em; }
+.al-sheet p { margin: 0; font: 500 14px/1.4 var(--body); color: #2b3246; }
+.al-sheet p b { font-weight: 700; color: var(--navy); }
+.al-sheet .al-row { margin-top: 8px; }
+.al-card .al-btn { min-height: 48px; font-size: 16px; }
+.al-card .al-btn:not(.al-main) { background: #1f4a35; color: #fff; }
+/* Time running out along the foot of the button. */
+.al-card .al-btn.al-main { position: relative; overflow: hidden; }
+.al-main > i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--navy); transform-origin: 0 50%; transform: scaleX(var(--left, 0)); opacity: 0.65; }
+.al-phone { width: 34px; height: 58px; margin: 8px 14px; border: 3px solid var(--navy); border-radius: 8px; animation: al-turn 2.6s ease-in-out infinite; }
+@keyframes al-turn { 0%, 20% { transform: rotate(0); } 50%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+/* Down over everything while the ground is painted. */
+.al-curtain { z-index: 40; overflow: hidden; background: #9fd3e6; opacity: 0; visibility: hidden; transition: opacity 340ms ease, visibility 0s 340ms; }
+.al-curtain[data-down] { opacity: 1; visibility: visible; transition: none; pointer-events: auto; }
+.al-back { position: absolute; inset: 0; }
+.al-back canvas { position: absolute; left: 0; bottom: 0; }
+.al-day { position: absolute; left: 50%; top: max(5vh, env(safe-area-inset-top, 0px)); translate: -50% 0; width: max-content; margin: 0; padding: 4px 14px 5px; border-radius: 6px; background: #1f4a35; box-shadow: 0 0 0 2px #f7efdc, 0 3px 0 2px #173a29; color: var(--cream); font: 600 14px/1.2 var(--label); letter-spacing: 0.1em; text-transform: uppercase; }
+/* The two of them stand on the grass, just this side of the pickets. */
+.al-versus { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; width: min(760px, 100% - 24px); display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center; }
+.al-club[data-side] { display: flex; align-items: center; gap: 10px; }
+.al-club[data-side='home'] { flex-direction: row-reverse; text-align: right; }
+.al-club[data-side] canvas { flex: none; filter: drop-shadow(5px 2px 0 #1c4a2270); }
+.al-plate { min-width: 0; align-self: flex-start; margin-top: -34px; padding: 7px 12px 9px; border-radius: 4px; background: var(--main); color: var(--ink-on); box-shadow: inset 0 -4px var(--trim), 0 0 0 2px var(--ink), 0 4px 0 2px #0003; }
+.al-plate strong { display: block; font: 400 clamp(17px, 2.7vw, 23px)/1.05 var(--big); letter-spacing: -0.02em; text-transform: uppercase; }
+.al-plate span { display: block; margin-top: 3px; font: 600 13px/1.3 var(--body); text-wrap: balance; }
+.al-v { color: var(--ink); font: 400 22px/1 var(--big); text-align: center; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
+.al-wait { position: absolute; left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom, 0px) / 2); margin: 0; color: #fff; font: 600 14px/1.3 var(--body); text-align: center; text-wrap: balance; text-shadow: 0 1px 0 #1c4a22, 0 0 6px #1c4a22; }
+/* The footy goes along the boundary to the posts: see LINE in curtain.ts. */
+.al-bar { position: absolute; left: 14px; right: 114px; bottom: 51px; height: 30px; --k: 0; }
+.al-footy { position: absolute; left: calc((100% - 30px) * var(--k)); bottom: calc(9px * var(--hop, 0)); }
+
+@media (max-width: 720px) {
+  .al-clubs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .al-clubs > .al-label { grid-column: 1 / -1; margin-bottom: -4px; }
+  .al-root .al-club { padding: 4px 4px 4px 6px; gap: 5px; }
+  .al-who span { display: none; }
+  .al-root .al-club { min-height: 44px; }
+}
+/* A chat app's frame on its side: the names of the clubs will do, and the rules fit. */
+@media (max-height: 320px) {
+  .al-menu { padding: 6px; gap: 4px; }
+  .al-who span { display: none; }
+  .al-root .al-club { min-height: 44px; padding-block: 4px; }
+}
+@media (max-width: 520px) {
+  .al-menu { --menu: calc(var(--w) - 16px); }
+  .al-clubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .al-menu .al-row { flex-wrap: wrap; }
+  .al-root .al-menu .al-btn:not(.al-small) { flex-basis: 40%; }
+  .al-how { grid-template-columns: 1fr; gap: 5px; }
+  .al-hand .al-input { flex-basis: 100%; }
+  .al-club[data-side], .al-club[data-side='home'] { flex-direction: column-reverse; text-align: center; }
+  .al-plate { align-self: center; margin-top: 0; }
+  .al-sheet { grid-template-columns: minmax(0, 1fr); }
+  .al-shot { grid-row: auto; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .al-root *, .al-card, .al-sheet, .al-curtain { transition: none !important; }
+  .al-phone { animation: none; transform: rotate(-90deg); }
+  .al-footy { bottom: 0; }
+}

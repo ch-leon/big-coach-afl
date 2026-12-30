@@ -1,0 +1,45 @@
+name: Fork CI
+
+# The quick answer on every PR and merge: both typechecks, the production build, and the
+# match, identity and sport-boundary tests. The repository is private, so runner minutes are
+# metered: the league's full suite and WebKit shards (ci.yml) run by hand.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: fork check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck scripts and build configuration
+        run: npx tsc --noEmit -p tsconfig.tools.json
+      - name: Typecheck and build for production
+        run: npm run build
+      - name: Aussie rules, shared core, identity and boundary tests
+        run: >
+          npx vitest run tests/match/aussie tests/match/core tests/forkIdentity.test.ts tests/brand.test.ts
+          tests/brandGuard.test.ts tests/brandRename.test.ts tests/iosProject.test.ts tests/core/storageKeys.test.ts
+          tests/qa/sportBoundary.test.ts tests/qa/sportNeutral.test.ts
+      # The one-file page in the runner's own Chrome, so there is no browser to fetch.
+      - name: Play the Aussie rules lab in a browser
+        run: npm run smoke:aussie
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome

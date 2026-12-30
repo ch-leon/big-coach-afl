@@ -1,0 +1,114 @@
+apply plugin: 'com.android.application'
+
+// #940: Play Store release wiring.
+//
+// Version. The first Play upload is versionName 0.1.0 / versionCode 1. Every later upload
+// needs a higher versionCode: CI passes it in (-PversionCode=N, or the ANDROID_VERSION_CODE
+// env var; .github/workflows/android-aab.yml uses its dispatch input or its run number),
+// and a missing or invalid value falls back to 1, so a plain local build still works.
+// versionName comes from ANDROID_VERSION_NAME: the tag (v1.2.3 -> 1.2.3) on a tag run of
+// android-aab.yml, else 0.1.0 there; a plain local or test-APK build uses the shared changelog's
+// version (src/content/changelog.json, kept in step by tests/content/releases.test.ts).
+def releaseProp = { String name, String envName ->
+    def v = project.findProperty(name) ?: System.getenv(envName)
+    return v == null ? null : v.toString().trim()
+}
+def requestedVersionCode = releaseProp('versionCode', 'ANDROID_VERSION_CODE') ?: '1'
+ext.releaseVersionCode = Math.max(1, requestedVersionCode.isInteger() ? requestedVersionCode.toInteger() : 1)
+ext.releaseVersionName = releaseProp('versionName', 'ANDROID_VERSION_NAME') ?: '1.0.0'
+
+// Upload-key signing. All four come from gradle properties or env vars (CI maps the repo
+// secrets onto the env vars; the keystore is decoded to a temp file first). When any is
+// missing the release build is simply left unsigned: builds without the secrets (a local
+// build, another CI) keep working, and the debug APK flow never uses this config.
+def uploadKeystoreFile = releaseProp('uploadKeystoreFile', 'ANDROID_UPLOAD_KEYSTORE_FILE')
+def uploadKeystorePassword = releaseProp('uploadKeystorePassword', 'ANDROID_UPLOAD_KEYSTORE_PASSWORD')
+def uploadKeyAlias = releaseProp('uploadKeyAlias', 'ANDROID_UPLOAD_KEY_ALIAS')
+def uploadKeyPassword = releaseProp('uploadKeyPassword', 'ANDROID_UPLOAD_KEY_PASSWORD')
+def uploadSigningReady = uploadKeystoreFile && uploadKeystorePassword && uploadKeyAlias && uploadKeyPassword &&
+        file(uploadKeystoreFile).isFile()
+
+android {
+    namespace = "au.straightcooked.bigfootycoach"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "au.straightcooked.bigfootycoach"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode releaseVersionCode
+        versionName releaseVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (uploadSigningReady) {
+            upload {
+                storeFile file(uploadKeystoreFile)
+                storePassword uploadKeystorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        // #89: R8 code shrinking + resource shrinking on both build types. The test
+        // APK CI builds is a debug build, so debug has to shrink too for it to take
+        // effect. Shrinking only touches the thin Java shell (MainActivity + the
+        // Capacitor framework); the web bundle lives in assets/ and is hardened
+        // separately (scripts/obfuscate-dist.mjs). proguard-rules.pro keeps the
+        // Capacitor classes that are loaded by reflection. R8 is independent of
+        // signing, so the debug keystore still signs the APK for sideloading.
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (uploadSigningReady) {
+                signingConfig signingConfigs.upload
+            }
+        }
+        debug {
+            // The sideloaded test APK installs next to a Play build (different id, and a
+            // different signing key would otherwise block installing one over the other).
+            applicationIdSuffix '.test'
+            minifyEnabled true
+            shrinkResources true
+            // debug-test-keep-rules.pro keeps libraries the test APK loads from the app APK (#1481).
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'debug-test-keep-rules.pro'
+            // The instrumented test APK (connected launch test) is shrunk too; see the file.
+            testProguardFiles 'test-proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
